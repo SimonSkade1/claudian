@@ -14,7 +14,7 @@ import { t } from '../../../i18n/i18n';
 import { chooseForkTarget } from '../../../shared/modals/ForkTargetModal';
 import { revealWorkspaceLeaf } from '../../../utils/obsidianCompat';
 import type { FeatureHost } from '../../FeatureHost';
-import { getTabProviderId } from './providerResolution';
+import { getTabProviderId, getTabSelectedModel } from './providerResolution';
 import {
   activateTab,
   createTab,
@@ -173,18 +173,23 @@ export class TabManager implements TabManagerInterface {
       ? await this.plugin.getConversationById(conversationId)
       : undefined;
 
-    // Inherit the active tab's provider so the new blank tab picks up its model
+    // Inherit the active tab's provider and current model so a new blank tab
+    // continues from the last chat instead of resetting to the settings default.
     const activeTab = this.getActiveTab();
     const defaultProviderId = conversation
       ? undefined
       : (activeTab ? getTabProviderId(activeTab, this.plugin) : undefined);
+    const inheritedDraftModel = conversation || typeof draftModel === 'string' || !activeTab
+      ? undefined
+      : (getTabSelectedModel(activeTab, this.plugin) ?? undefined);
+    const effectiveDraftModel = typeof draftModel === 'string' ? draftModel : inheritedDraftModel;
 
     const tab = createTab({
       plugin: this.plugin,
       containerEl: this.containerEl,
       conversation: conversation ?? undefined,
       tabId,
-      ...(typeof draftModel === 'string' ? { draftModel } : {}),
+      ...(typeof effectiveDraftModel === 'string' ? { draftModel: effectiveDraftModel } : {}),
       defaultProviderId,
       onStreamingChanged: (isStreaming) => {
         this.callbacks.onTabStreamingChanged?.(tab.id, isStreaming);

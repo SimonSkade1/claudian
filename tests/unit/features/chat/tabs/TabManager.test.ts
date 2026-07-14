@@ -318,6 +318,50 @@ describe('TabManager - Tab Lifecycle', () => {
         expect.objectContaining({ tabId: 'restored-tab-id' })
       );
     });
+
+    it('inherits the active tab\'s current model into a new blank tab', async () => {
+      const manager = createManager({ callbacks });
+      // The "last chat": a runtime reporting model 'opus'.
+      mockCreateTab.mockImplementationOnce(() =>
+        createMockTabData({
+          id: 'tab-1',
+          providerId: 'claude',
+          service: { providerId: 'claude', getAuxiliaryModel: () => 'opus' },
+        })
+      );
+      await manager.createTab();
+
+      await manager.createTab();
+
+      expect(mockCreateTab.mock.calls[1][0]).toEqual(
+        expect.objectContaining({ draftModel: 'opus', defaultProviderId: 'claude' })
+      );
+    });
+
+    it('prefers an explicitly provided draft model over inheritance', async () => {
+      const manager = createManager({ callbacks });
+      mockCreateTab.mockImplementationOnce(() =>
+        createMockTabData({
+          id: 'tab-1',
+          service: { providerId: 'claude', getAuxiliaryModel: () => 'opus' },
+        })
+      );
+      await manager.createTab();
+
+      await manager.createTab(undefined, undefined, { draftModel: 'sonnet' });
+
+      expect(mockCreateTab.mock.calls[1][0]).toEqual(
+        expect.objectContaining({ draftModel: 'sonnet' })
+      );
+    });
+
+    it('does not set a draft model for the first tab (no active tab)', async () => {
+      const manager = createManager({ callbacks });
+
+      await manager.createTab();
+
+      expect(mockCreateTab.mock.calls[0][0].draftModel).toBeUndefined();
+    });
   });
 
   describe('switchToTab', () => {

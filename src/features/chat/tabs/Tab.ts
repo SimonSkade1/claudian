@@ -54,7 +54,7 @@ import { NavigationSidebar } from '../ui/NavigationSidebar';
 import { StatusPanel } from '../ui/StatusPanel';
 import { autoResizeTextarea } from '../ui/textareaResize';
 import { recalculateUsageForModel } from '../utils/usageInfo';
-import { getTabProviderId } from './providerResolution';
+import { getTabProviderId, getTabSelectedModel } from './providerResolution';
 import { TabSession } from './TabSession';
 import type { TabData, TabDOMElements, TabId, TabManagerViewHost, TabProviderContext } from './types';
 import { generateTabId } from './types';
@@ -172,33 +172,6 @@ function getWritableTabSettingsSnapshot(
     settings,
     getTabProviderId(tab, plugin),
   );
-}
-
-function getTabConversation(
-  tab: TabProviderContext,
-  plugin: FeatureHost,
-): Conversation | null {
-  return tab.conversationId ? plugin.getConversationSync(tab.conversationId) : null;
-}
-
-function getTabSelectedModel(
-  tab: TabProviderContext,
-  plugin: FeatureHost,
-): string | null {
-  const providerId = getTabProviderId(tab, plugin);
-  if (tab.lifecycleState === 'blank') {
-    return normalizeProviderModelSelection(providerId, plugin.settings, tab.draftModel)
-      ?? tab.service?.getAuxiliaryModel?.()
-      ?? tab.draftModel
-      ?? null;
-  }
-
-  const conversation = getTabConversation(tab, plugin);
-  if (conversation) {
-    return resolveConversationModel(plugin.settings, providerId, conversation).model;
-  }
-
-  return tab.service?.getAuxiliaryModel?.() ?? null;
 }
 
 function getTabPermissionMode(
