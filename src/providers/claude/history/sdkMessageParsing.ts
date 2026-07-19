@@ -166,12 +166,16 @@ export function parseSDKMessageToChat(
   if (sdkMsg.type === 'system') {
     if (sdkMsg.subtype === 'compact_boundary') {
       const timestamp = sdkMsg.timestamp ? new Date(sdkMsg.timestamp).getTime() : Date.now();
+      // A custom boundary content (e.g. "handoffed", written by an external
+      // handoff-relay process) is carried as a label for the boundary bar.
+      const rawLabel = typeof sdkMsg.content === 'string' ? sdkMsg.content.trim() : '';
+      const label = rawLabel && rawLabel !== 'Conversation compacted' ? rawLabel : undefined;
       return {
         id: sdkMsg.uuid || `compact-${timestamp}-${Math.random().toString(36).slice(2)}`,
         role: 'assistant',
         content: '',
         timestamp,
-        contentBlocks: [{ type: 'context_compacted' }],
+        contentBlocks: [{ type: 'context_compacted', ...(label ? { label } : {}) }],
       };
     }
     return null;
