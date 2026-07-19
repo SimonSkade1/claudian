@@ -28,10 +28,10 @@ describe('systemPrompt', () => {
 
     it('should include base system prompt elements', () => {
       const prompt = buildSystemPrompt();
-      expect(prompt).toContain('Use `bash: date` to get the current date and time. Never guess or assume.');
       expect(prompt).toContain('Claudian');
-      expect(prompt).toContain('## Path Conventions');
-      expect(prompt).toContain('# User Message Format');
+      expect(prompt).toContain('vault files are relative to the vault root');
+      expect(prompt).toContain('<linked_note>');
+      expect(prompt).toContain('clickable wikilinks');
     });
 
     it('should omit Claude-specific tool guidance from the shared prompt', () => {
@@ -78,33 +78,28 @@ describe('systemPrompt', () => {
   describe('media folder instructions', () => {
     it('should use vault root path when mediaFolder is empty', () => {
       const prompt = buildSystemPrompt({ mediaFolder: '' });
-      expect(prompt).toContain('Located in media folder: `.`');
-      expect(prompt).toContain('Read file_path="image.jpg"');
+      expect(prompt).toContain('Media folder: `.`');
     });
 
     it('should use vault root path when mediaFolder is whitespace only', () => {
       const prompt = buildSystemPrompt({ mediaFolder: '   ' });
-      expect(prompt).toContain('Located in media folder: `.`');
+      expect(prompt).toContain('Media folder: `.`');
     });
 
     it('should use custom mediaFolder path when provided', () => {
       const prompt = buildSystemPrompt({ mediaFolder: 'attachments' });
-      expect(prompt).toContain('Located in media folder: `./attachments`');
-      expect(prompt).toContain('Read file_path="attachments/image.jpg"');
+      expect(prompt).toContain('Media folder: `./attachments`');
     });
 
     it('should handle mediaFolder with special characters', () => {
       const prompt = buildSystemPrompt({ mediaFolder: '- attachments' });
-      expect(prompt).toContain('Located in media folder: `./- attachments`');
-      expect(prompt).toContain('Read file_path="- attachments/image.jpg"');
+      expect(prompt).toContain('Media folder: `./- attachments`');
     });
 
     it('should include external image handling instructions', () => {
       const prompt = buildSystemPrompt({ mediaFolder: 'media' });
-      expect(prompt).toContain('WebFetch does NOT support images');
-      expect(prompt).toContain('Download to media folder');
+      expect(prompt).toContain("WebFetch can't fetch images");
       expect(prompt).toContain('curl');
-      expect(prompt).toContain('replace the markdown link');
     });
   });
 
