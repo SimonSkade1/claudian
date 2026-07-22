@@ -51,6 +51,13 @@ export interface ToolbarSettings {
   [key: string]: unknown;
 }
 
+/** Local patch (env-per-tab): option shown in the env-snippet (account) selector. */
+export interface ToolbarEnvSnippetOption {
+  id: string;
+  name: string;
+  description?: string;
+}
+
 export interface ToolbarCallbacks {
   onModelChange: (model: string) => Promise<void>;
   onModeChange: (mode: string) => Promise<void>;
@@ -62,6 +69,10 @@ export interface ToolbarCallbacks {
   getEnvironmentVariables?: () => string;
   getUIConfig: () => ProviderChatUIConfig;
   getCapabilities: () => ProviderCapabilities;
+  // Local patch (env-per-tab): per-conversation env-snippet selection.
+  getEnvSnippetOptions?: () => ToolbarEnvSnippetOption[];
+  getSelectedEnvSnippetId?: () => string | null;
+  onEnvSnippetChange?: (snippetId: string | null) => Promise<void>;
 }
 
 export class ModelSelector {
@@ -160,6 +171,109 @@ export class ModelSelector {
           this.updateDisplay();
           this.renderOptions();
         }, 'Failed to change model');
+      });
+    }
+  }
+}
+
+/**
+ * Local patch (env-per-tab): per-conversation env-snippet (account) selector,
+ * rendered next to the model selector. Hidden when no applicable snippets
+ * exist. Selecting a snippet overlays its env vars (e.g. CLAUDE_CONFIG_DIR,
+ * CLAUDE_CODE_OAUTH_TOKEN) over the global environment for this tab only.
+ */
+export class EnvSnippetSelector {
+  private container: HTMLElement;
+  private buttonEl: HTMLElement | null = null;
+  private labelEl: HTMLElement | null = null;
+  private dropdownEl: HTMLElement | null = null;
+  private callbacks: ToolbarCallbacks;
+
+  constructor(parentEl: HTMLElement, callbacks: ToolbarCallbacks) {
+    this.callbacks = callbacks;
+    this.container = parentEl.createDiv({ cls: 'claudian-env-snippet-selector' });
+    this.render();
+  }
+
+  private getOptions(): ToolbarEnvSnippetOption[] {
+    return this.callbacks.getEnvSnippetOptions?.() ?? [];
+  }
+
+  private getSelectedId(): string | null {
+    return this.callbacks.getSelectedEnvSnippetId?.() ?? null;
+  }
+
+  private render() {
+    this.container.empty();
+
+    this.buttonEl = this.container.createDiv({ cls: 'claudian-env-snippet-btn' });
+    const iconEl = this.buttonEl.createSpan({ cls: 'claudian-env-snippet-icon' });
+    setIcon(iconEl, 'user');
+    this.labelEl = this.buttonEl.createSpan({ cls: 'claudian-env-snippet-label' });
+
+    this.dropdownEl = this.container.createDiv({ cls: 'claudian-env-snippet-dropdown' });
+
+    // Re-read options on hover so snippet edits in settings show up live.
+    this.container.addEventListener('mouseenter', () => {
+      this.updateDisplay();
+      this.renderOptions();
+    });
+
+    this.updateDisplay();
+    this.renderOptions();
+  }
+
+  updateDisplay() {
+    if (!this.buttonEl || !this.labelEl) return;
+
+    const options = this.getOptions();
+    if (options.length === 0) {
+      this.container.addClass('claudian-hidden');
+      return;
+    }
+    this.container.removeClass('claudian-hidden');
+
+    const selected = options.find((option) => option.id === this.getSelectedId()) ?? null;
+    this.container.toggleClass('has-override', selected !== null);
+    this.labelEl.setText(selected ? selected.name : '');
+    this.labelEl.toggleClass('claudian-hidden', selected === null);
+
+    const tooltip = selected
+      ? `Env snippet: ${selected.name}${selected.description ? `\n${selected.description}` : ''}`
+      : 'Env snippet: default environment';
+    this.buttonEl.setAttribute('title', tooltip);
+  }
+
+  renderOptions() {
+    if (!this.dropdownEl) return;
+    this.dropdownEl.empty();
+
+    const options = this.getOptions();
+    if (options.length === 0) return;
+
+    const selectedId = this.getSelectedId();
+    const entries: Array<{ id: string | null; name: string; description?: string }> = [
+      { id: null, name: 'Default', description: 'Use the global environment' },
+      ...options,
+    ];
+
+    for (const entry of entries) {
+      const option = this.dropdownEl.createDiv({ cls: 'claudian-env-snippet-option' });
+      if (entry.id === selectedId) {
+        option.addClass('selected');
+      }
+      option.createSpan({ text: entry.name });
+      if (entry.description) {
+        option.setAttribute('title', entry.description);
+      }
+
+      option.addEventListener('click', (e) => {
+        e.stopPropagation();
+        runToolbarAction(async () => {
+          await this.callbacks.onEnvSnippetChange?.(entry.id);
+          this.updateDisplay();
+          this.renderOptions();
+        }, 'Failed to change env snippet');
       });
     }
   }
@@ -1350,6 +1464,7 @@ export function createInputToolbar(
   callbacks: ToolbarCallbacks
 ): {
   modelSelector: ModelSelector;
+  envSnippetSelector: EnvSnippetSelector;
   modeSelector: ModeSelector;
   thinkingBudgetSelector: ThinkingBudgetSelector;
   contextUsageMeter: ContextUsageMeter | null;
@@ -1360,6 +1475,7 @@ export function createInputToolbar(
   serviceTierToggle: ServiceTierToggle;
 } {
   const modelSelector = new ModelSelector(parentEl, callbacks);
+  const envSnippetSelector = new EnvSnippetSelector(parentEl, callbacks);
   const thinkingBudgetSelector = new ThinkingBudgetSelector(parentEl, callbacks);
   const serviceTierToggle = new ServiceTierToggle(parentEl, callbacks);
   const contextUsageMeter = new ContextUsageMeter(parentEl);
@@ -1371,6 +1487,7 @@ export function createInputToolbar(
 
   return {
     modelSelector,
+    envSnippetSelector,
     modeSelector,
     thinkingBudgetSelector,
     serviceTierToggle,

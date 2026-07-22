@@ -109,6 +109,8 @@ export interface PersistentQueryConfig {
   claudeCliPath: string;
   enableChrome: boolean;
   enableAutoMode: boolean;
+  /** Local patch (env-per-tab): spawn env fingerprint; changes force a restart. */
+  environmentKey: string;
 }
 
 export interface SessionState {

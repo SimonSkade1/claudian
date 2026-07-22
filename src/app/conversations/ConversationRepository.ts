@@ -1,11 +1,12 @@
 import { normalizeProviderModelSelection, resolveConversationModel } from '../../core/providers/conversationModel';
-import { getRuntimeEnvironmentVariables } from '../../core/providers/providerEnvironment';
+import { getEnvSnippetText, getRuntimeEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import { ProviderRegistry } from '../../core/providers/ProviderRegistry';
 import { ProviderSettingsCoordinator } from '../../core/providers/ProviderSettingsCoordinator';
 import type { AppSessionStorage, ProviderHistoryPathContext } from '../../core/providers/types';
 import { DEFAULT_CHAT_PROVIDER_ID, type ProviderId } from '../../core/providers/types';
 import type { Conversation, ConversationMeta } from '../../core/types';
 import { extractUserDisplayContent } from '../../utils/context';
+import { parseEnvironmentVariables } from '../../utils/env';
 
 export interface ConversationRepositoryDeps {
   getSettings: () => Record<string, unknown>;
@@ -85,6 +86,7 @@ export class ConversationRepository {
     providerId?: ProviderId;
     sessionId?: string;
     selectedModel?: string;
+    selectedEnvSnippetId?: string;
   }): Promise<Conversation> {
     const settings = this.deps.getSettings();
     const providerId = options?.providerId ?? DEFAULT_CHAT_PROVIDER_ID;
@@ -103,6 +105,7 @@ export class ConversationRepository {
       updatedAt: Date.now(),
       sessionId: sessionId ?? null,
       selectedModel,
+      selectedEnvSnippetId: options?.selectedEnvSnippetId || undefined,
       messages: [],
     };
 
@@ -145,7 +148,7 @@ export class ConversationRepository {
         .deleteConversationSession(
           conversation,
           vaultPath,
-          this.getHistoryPathContext(conversation.providerId, vaultPath),
+          this.getHistoryPathContext(conversation.providerId, vaultPath, conversation),
         );
     }
 
@@ -172,7 +175,7 @@ export class ConversationRepository {
         conversation,
         vaultPath,
         missingProviderSessionId,
-        this.getHistoryPathContext(conversation.providerId, vaultPath),
+        this.getHistoryPathContext(conversation.providerId, vaultPath, conversation),
       );
       if (resolution === 'delete') {
         await this.delete(id, { deleteProviderSession: false });
@@ -335,7 +338,7 @@ export class ConversationRepository {
     if (!historyService.getConversationSessionAvailability) return;
 
     const vaultPath = this.deps.getVaultPath();
-    const pathContext = this.getHistoryPathContext(conversation.providerId, vaultPath);
+    const pathContext = this.getHistoryPathContext(conversation.providerId, vaultPath, conversation);
     let availability;
     try {
       availability = await historyService.getConversationSessionAvailability(
@@ -385,19 +388,25 @@ export class ConversationRepository {
       .hydrateConversationHistory(
         conversation,
         vaultPath,
-        this.getHistoryPathContext(conversation.providerId, vaultPath),
+        this.getHistoryPathContext(conversation.providerId, vaultPath, conversation),
       );
   }
 
   private getHistoryPathContext(
     providerId: ProviderId,
     vaultPath: string | null = this.deps.getVaultPath(),
+    conversation?: Conversation | null,
   ): ProviderHistoryPathContext {
     const settings = this.deps.getSettings();
     return {
       environment: {
         ...process.env,
         ...getRuntimeEnvironmentVariables(settings, providerId),
+        // Local patch (env-per-tab): the conversation's pinned snippet wins so
+        // provider transcripts are located in that account's config dir.
+        ...parseEnvironmentVariables(
+          getEnvSnippetText(settings, conversation?.selectedEnvSnippetId),
+        ),
       },
       hostPlatform: process.platform,
       settings,

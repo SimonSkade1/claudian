@@ -212,6 +212,42 @@ function getTabSelectedModel(
   return tab.service?.getAuxiliaryModel?.() ?? null;
 }
 
+/** Local patch (env-per-tab): env snippets applicable to this tab's provider. */
+function getTabEnvSnippetOptions(
+  tab: TabProviderContext,
+  plugin: FeatureHost,
+): Array<{ id: string; name: string; description?: string }> {
+  const providerId = getTabProviderId(tab, plugin);
+  const snippets = plugin.settings.envSnippets ?? [];
+  return snippets
+    .filter((snippet) => (
+      !snippet.scope
+      || snippet.scope === 'shared'
+      || snippet.scope === `provider:${providerId}`
+    ))
+    .map((snippet) => ({
+      id: snippet.id,
+      name: snippet.name,
+      description: snippet.description || undefined,
+    }));
+}
+
+/** Local patch (env-per-tab): the tab's env-snippet selection (validated against existing snippets). */
+function getTabSelectedEnvSnippetId(
+  tab: TabData,
+  plugin: FeatureHost,
+): string | null {
+  const raw = tab.lifecycleState === 'blank' || !tab.conversationId
+    ? tab.draftEnvSnippetId
+    : getTabConversation(tab, plugin)?.selectedEnvSnippetId ?? null;
+  if (!raw) {
+    return null;
+  }
+  return getTabEnvSnippetOptions(tab, plugin).some((option) => option.id === raw)
+    ? raw
+    : null;
+}
+
 function getTabPermissionMode(
   tab: TabProviderContext,
   plugin: FeatureHost,
@@ -380,6 +416,8 @@ function refreshTabProviderUI(tab: TabData, plugin: FeatureHost): void {
   const permissionMode = getTabPermissionMode(tab, plugin);
   tab.ui.modelSelector?.updateDisplay();
   tab.ui.modelSelector?.renderOptions();
+  tab.ui.envSnippetSelector?.updateDisplay();
+  tab.ui.envSnippetSelector?.renderOptions();
   tab.ui.modeSelector?.updateDisplay();
   tab.ui.modeSelector?.renderOptions();
   tab.ui.thinkingBudgetSelector?.updateDisplay();
@@ -549,10 +587,15 @@ export function createTab(options: TabCreateOptions): TabData {
     ?? (draftModel
       ? getEnabledProviderForModel(draftModel, plugin.settings)
       : DEFAULT_CHAT_PROVIDER_ID);
+  // Local patch (env-per-tab): new blank tabs inherit the last-used env snippet.
+  const draftEnvSnippetId = isBound
+    ? null
+    : (plugin.settings.lastEnvSnippetId || null);
   const session = new TabSession({
     id,
     lifecycleState: isBound ? 'bound_cold' : 'blank',
     draftModel,
+    draftEnvSnippetId,
     providerId: initialProviderId,
     conversationId: conversation?.id ?? null,
   });
@@ -575,6 +618,12 @@ export function createTab(options: TabCreateOptions): TabData {
     },
     set draftModel(value) {
       session.draftModel = value;
+    },
+    get draftEnvSnippetId() {
+      return session.draftEnvSnippetId;
+    },
+    set draftEnvSnippetId(value) {
+      session.draftEnvSnippetId = value;
     },
     get providerId() {
       return session.providerId;
@@ -618,6 +667,7 @@ export function createTab(options: TabCreateOptions): TabData {
       fileContextManager: null,
       imageContextManager: null,
       modelSelector: null,
+      envSnippetSelector: null,
       modeSelector: null,
       thinkingBudgetSelector: null,
       externalContextSelector: null,
@@ -763,8 +813,17 @@ export async function initializeTabService(
     const externalContextPaths = conversation && hasMessages
       ? conversation.externalContextPaths || []
       : (plugin.settings.persistentExternalContextPaths || []);
+    // Local patch (env-per-tab): blank tabs carry their draft env snippet into
+    // the runtime so the first send already spawns with the right account env.
+    const draftEnvSnippetId = conversation ? undefined : (tab.draftEnvSnippetId ?? undefined);
     const runtimeConversationState = conversation
-      ?? (selectedModel ? { sessionId: null, selectedModel } : null);
+      ?? (selectedModel || draftEnvSnippetId
+        ? {
+          sessionId: null,
+          selectedModel: selectedModel ?? undefined,
+          selectedEnvSnippetId: draftEnvSnippetId,
+        }
+        : null);
     runtime.syncConversationState(runtimeConversationState, externalContextPaths);
 
     // Re-check after async operations — tab may have been closed during init
@@ -950,6 +1009,42 @@ function initializeInputToolbar(
     getCapabilities: () => getTabCapabilities(tab, plugin),
     getSettings: () => getTabSettingsSnapshot(tab, plugin),
     getEnvironmentVariables: () => plugin.getActiveEnvironmentVariables(),
+    // Local patch (env-per-tab): account/env-snippet selection.
+    getEnvSnippetOptions: () => getTabEnvSnippetOptions(tab, plugin),
+    getSelectedEnvSnippetId: () => getTabSelectedEnvSnippetId(tab, plugin),
+    onEnvSnippetChange: async (snippetId: string | null) => {
+      const normalized = snippetId || null;
+
+      if (tab.lifecycleState === 'blank' || !tab.conversationId) {
+        tab.draftEnvSnippetId = normalized;
+      } else {
+        // Switching account invalidates the provider-native session (its
+        // transcript lives in the other account's config dir): clear it and
+        // let the next send rebuild with injected history.
+        await plugin.updateConversation(tab.conversationId, {
+          selectedEnvSnippetId: normalized ?? undefined,
+          sessionId: null,
+          providerState: undefined,
+          resumeAtMessageId: undefined,
+        });
+        const updatedConversation = plugin.getConversationSync(tab.conversationId);
+        if (updatedConversation && tab.service && tab.serviceInitialized) {
+          const hasMessages = updatedConversation.messages.length > 0;
+          const externalContextPaths = tab.ui.externalContextSelector?.getExternalContexts()
+            ?? (hasMessages
+              ? updatedConversation.externalContextPaths ?? []
+              : plugin.settings.persistentExternalContextPaths ?? []);
+          tab.service.syncConversationState(updatedConversation, externalContextPaths);
+          tab.service.resetSession();
+        }
+      }
+
+      await plugin.mutateSettings((settings) => {
+        settings.lastEnvSnippetId = normalized ?? '';
+      });
+      tab.ui.envSnippetSelector?.updateDisplay();
+      tab.ui.envSnippetSelector?.renderOptions();
+    },
     onModelChange: async (model: string) => {
       // For blank tabs, update draft model and derive provider
       if (tab.lifecycleState === 'blank') {
@@ -1101,6 +1196,7 @@ function initializeInputToolbar(
   dom.eventCleanups.push(() => toolbarComponents.layoutController.destroy());
 
   tab.ui.modelSelector = toolbarComponents.modelSelector;
+  tab.ui.envSnippetSelector = toolbarComponents.envSnippetSelector;
   tab.ui.modeSelector = toolbarComponents.modeSelector;
   tab.ui.thinkingBudgetSelector = toolbarComponents.thinkingBudgetSelector;
   tab.ui.contextUsageMeter = toolbarComponents.contextUsageMeter;
@@ -1542,6 +1638,8 @@ export function initializeTabControllers(
       getAgentService: () => tab.service, // Use tab's service instead of plugin's
       ensureServiceInitialized,
       getSelectedModel: () => getTabSelectedModel(tab, plugin),
+      // Local patch (env-per-tab)
+      getSelectedEnvSnippetId: () => getTabSelectedEnvSnippetId(tab, plugin),
       dismissPendingInlinePrompts: () => tab.controllers.inputController?.dismissPendingApproval(),
       awaitBackgroundWork: () => tab.session.awaitBackgroundWork(),
       isDisposed: () => tab.lifecycleState === 'closing',
@@ -1557,6 +1655,11 @@ export function initializeTabControllers(
         // Bind session state only — runtime starts on the next provider-backed action
         tab.conversationId = conversation?.id ?? null;
         tab.draftModel = null;
+        // Local patch (env-per-tab): bound tabs read the snippet from the
+        // conversation; a reset-to-blank tab re-inherits the last-used one.
+        tab.draftEnvSnippetId = conversation
+          ? null
+          : (plugin.settings.lastEnvSnippetId || null);
         tab.lifecycleState = conversation ? 'bound_cold' : 'blank';
         syncSlashCommandDropdownForProvider(tab, plugin, getProviderCatalogConfig, conversation);
 

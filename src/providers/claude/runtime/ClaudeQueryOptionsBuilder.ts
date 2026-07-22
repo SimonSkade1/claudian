@@ -83,6 +83,10 @@ export class QueryOptionsBuilder {
     if (currentConfig.enableChrome !== newConfig.enableChrome) return true;
     if (currentConfig.enableAutoMode !== newConfig.enableAutoMode) return true;
 
+    // Local patch (env-per-tab): a changed spawn env (e.g. another account's
+    // CLAUDE_CONFIG_DIR via a per-conversation env snippet) requires restart.
+    if (currentConfig.environmentKey !== newConfig.environmentKey) return true;
+
     // External context paths require restart (additionalDirectories can't be updated dynamically)
     if (QueryOptionsBuilder.pathsChanged(currentConfig.externalContextPaths, newConfig.externalContextPaths)) {
       return true;
@@ -128,7 +132,16 @@ export class QueryOptionsBuilder {
       claudeCliPath: ctx.cliPath,
       enableChrome: claudeSettings.enableChrome,
       enableAutoMode: claudeSettings.safeMode === 'auto',
+      environmentKey: QueryOptionsBuilder.computeEnvironmentKey(ctx.customEnv),
     };
+  }
+
+  /** Local patch (env-per-tab): order-independent fingerprint of the spawn env. */
+  private static computeEnvironmentKey(customEnv: Record<string, string>): string {
+    return Object.entries(customEnv)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, value]) => `${key}=${value}`)
+      .join('\n');
   }
 
   static buildPersistentQueryOptions(ctx: PersistentQueryContext): Options {

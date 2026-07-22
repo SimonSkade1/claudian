@@ -45,6 +45,7 @@ export const DEFAULT_CLAUDIAN_SETTINGS: ClaudianSettings = {
   pendingProviderSessionInvalidations: {},
 
   lastCustomModel: '',
+  lastEnvSnippetId: '',
 
   maxTabs: 3,
   enableAutoScroll: true,

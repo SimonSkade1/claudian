@@ -200,6 +200,7 @@ export class SessionStorage {
       lastResponseAt: conversation.lastResponseAt,
       sessionId: conversation.sessionId,
       selectedModel: conversation.selectedModel,
+      selectedEnvSnippetId: conversation.selectedEnvSnippetId,
       providerState: providerState && Object.keys(providerState).length > 0 ? providerState : undefined,
       currentNote: conversation.currentNote,
       externalContextPaths: conversation.externalContextPaths,

@@ -748,6 +748,7 @@ export default class ClaudianPlugin extends Plugin {
       lastResponseAt: meta.lastResponseAt,
       sessionId: meta.sessionId !== undefined ? meta.sessionId : meta.id,
       selectedModel: meta.selectedModel,
+      selectedEnvSnippetId: meta.selectedEnvSnippetId,
       providerState: meta.providerState,
       messages: [],
       currentNote: meta.currentNote,
@@ -1163,6 +1164,7 @@ export default class ClaudianPlugin extends Plugin {
     providerId?: ProviderId;
     sessionId?: string;
     selectedModel?: string;
+    selectedEnvSnippetId?: string;
   }): Promise<Conversation> {
     return this.conversationRepository.create(options);
   }

@@ -4,14 +4,17 @@ import {
   classifyEnvironmentVariablesByOwnership,
   getEnvironmentReviewKeysForScope,
   getEnvironmentScopeUpdates,
+  getEnvSnippetText,
   getProviderEnvironmentVariables,
   getRuntimeEnvironmentText,
   getSharedEnvironmentVariables,
   inferEnvironmentSnippetScope,
+  joinEnvironmentTexts,
   resolveEnvironmentSnippetScope,
   setProviderEnvironmentVariables,
   setSharedEnvironmentVariables,
 } from '@/core/providers/providerEnvironment';
+import { parseEnvironmentVariables } from '@/utils/env';
 
 describe('providerEnvironment', () => {
   describe('classifyEnvironmentVariablesByOwnership', () => {
@@ -139,6 +142,36 @@ describe('providerEnvironment', () => {
 
     it('keeps the fallback scope only for empty snippets', () => {
       expect(resolveEnvironmentSnippetScope('', 'provider:codex')).toBe('provider:codex');
+    });
+  });
+
+  // Local patch (env-per-tab)
+  describe('getEnvSnippetText', () => {
+    const settings = {
+      envSnippets: [
+        { id: 'snippet-1', name: 'Ben pauseai', description: '', envVars: 'CLAUDE_CONFIG_DIR=/home/user/.claude-ben' },
+      ],
+    };
+
+    it('resolves a snippet by id', () => {
+      expect(getEnvSnippetText(settings, 'snippet-1'))
+        .toBe('CLAUDE_CONFIG_DIR=/home/user/.claude-ben');
+    });
+
+    it('returns empty text for unset or deleted snippet ids', () => {
+      expect(getEnvSnippetText(settings, null)).toBe('');
+      expect(getEnvSnippetText(settings, undefined)).toBe('');
+      expect(getEnvSnippetText(settings, 'deleted-id')).toBe('');
+      expect(getEnvSnippetText({}, 'snippet-1')).toBe('');
+    });
+
+    it('overrides global env keys when appended after the global text', () => {
+      const merged = parseEnvironmentVariables(joinEnvironmentTexts(
+        'CLAUDE_CONFIG_DIR=/home/user/.claude\nOTHER=kept',
+        getEnvSnippetText(settings, 'snippet-1'),
+      ));
+      expect(merged.CLAUDE_CONFIG_DIR).toBe('/home/user/.claude-ben');
+      expect(merged.OTHER).toBe('kept');
     });
   });
 

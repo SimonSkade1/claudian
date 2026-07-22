@@ -67,6 +67,8 @@ export interface ConversationControllerDeps {
   getAgentService?: () => ChatRuntime | null;
   ensureServiceInitialized?: () => Promise<boolean>;
   getSelectedModel?: () => string | null;
+  /** Local patch (env-per-tab): the tab's env-snippet selection for lazy conversation creation. */
+  getSelectedEnvSnippetId?: () => string | null;
   ensureServiceForConversation?: (conversation: Conversation | null) => Promise<void>;
   dismissPendingInlinePrompts?: () => void;
   awaitBackgroundWork?: () => Promise<void>;
@@ -546,10 +548,12 @@ export class ConversationController {
     if (!state.currentConversationId && state.messages.length > 0) {
       const initialSessionId = agentService?.getSessionId() ?? undefined;
       const selectedModel = this.deps.getSelectedModel?.() ?? undefined;
+      const selectedEnvSnippetId = this.deps.getSelectedEnvSnippetId?.() ?? undefined;
       const conversation = await plugin.createConversation({
         providerId: agentService?.providerId,
         sessionId: initialSessionId,
         ...(selectedModel ? { selectedModel } : {}),
+        ...(selectedEnvSnippetId ? { selectedEnvSnippetId } : {}),
       });
       state.currentConversationId = conversation.id;
     }

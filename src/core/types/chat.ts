@@ -73,6 +73,8 @@ export interface Conversation {
   sessionId: string | null;
   /** Conversation-owned model selection. Missing values are migrated lazily. */
   selectedModel?: string;
+  /** Local patch (env-per-tab): env snippet pinned to this conversation (per-tab account selection). */
+  selectedEnvSnippetId?: string;
   /** Opaque provider-owned state bag (session tracking, fork metadata, etc.). */
   providerState?: Record<string, unknown>;
   messages: ChatMessage[];
@@ -120,6 +122,8 @@ export interface SessionMetadata {
   sessionId?: string | null;
   /** Conversation-owned model selection. */
   selectedModel?: string;
+  /** Local patch (env-per-tab): env snippet pinned to this conversation. */
+  selectedEnvSnippetId?: string;
   /** Opaque provider-owned state bag. */
   providerState?: Record<string, unknown>;
   currentNote?: string;

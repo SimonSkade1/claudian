@@ -241,6 +241,28 @@ export function getRuntimeEnvironmentVariables(
   return parseEnvironmentVariables(getRuntimeEnvironmentText(settings, providerId));
 }
 
+/**
+ * Local patch (env-per-tab): resolve a conversation-pinned env snippet's text.
+ * Returns '' when the id is unset or the snippet no longer exists.
+ */
+export function getEnvSnippetText(
+  settings: Record<string, unknown>,
+  snippetId: string | null | undefined,
+): string {
+  if (!snippetId) {
+    return '';
+  }
+
+  const snippets = settings.envSnippets;
+  if (!Array.isArray(snippets)) {
+    return '';
+  }
+
+  const snippet = (snippets as Array<{ id?: unknown; envVars?: unknown }>)
+    .find((entry) => entry && entry.id === snippetId);
+  return typeof snippet?.envVars === 'string' ? snippet.envVars : '';
+}
+
 export function getEnvironmentVariablesForScope(
   settings: Record<string, unknown>,
   scope: EnvironmentScope,

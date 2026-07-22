@@ -78,7 +78,7 @@ export interface ChatRuntimeEnsureReadyOptions {
 
 export type ChatRuntimeConversationState = Pick<
   Conversation,
-  'sessionId' | 'providerState' | 'selectedModel'
+  'sessionId' | 'providerState' | 'selectedModel' | 'selectedEnvSnippetId'
 > & Partial<Pick<Conversation, 'id'>>;
 
 export interface SessionUpdateResult {

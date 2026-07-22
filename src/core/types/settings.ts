@@ -140,6 +140,9 @@ export interface ClaudianSettings {
   // State (provider-specific, round-tripped opaquely)
   lastCustomModel?: string;
 
+  /** Local patch (env-per-tab): env snippet id last picked in a chat tab; seeds new tabs. */
+  lastEnvSnippetId?: string;
+
   // UI preferences
   maxTabs: number;
   enableAutoScroll: boolean;

@@ -22,6 +22,7 @@ import type { FileContextManager } from '../ui/FileContext';
 import type { ImageContextManager } from '../ui/ImageContext';
 import type {
   ContextUsageMeter,
+  EnvSnippetSelector,
   ExternalContextSelector,
   McpServerSelector,
   ModelSelector,
@@ -131,6 +132,8 @@ export interface TabUIComponents {
   fileContextManager: FileContextManager | null;
   imageContextManager: ImageContextManager | null;
   modelSelector: ModelSelector | null;
+  /** Local patch (env-per-tab): account/env-snippet selector next to the model selector. */
+  envSnippetSelector: EnvSnippetSelector | null;
   modeSelector: ModeSelector | null;
   thinkingBudgetSelector: ThinkingBudgetSelector | null;
   externalContextSelector: ExternalContextSelector | null;
@@ -206,6 +209,9 @@ export interface TabData {
    * Used to derive provider on first send. Null after binding.
    */
   draftModel: string | null;
+
+  /** Local patch (env-per-tab): draft env snippet in a blank tab (before first send). */
+  draftEnvSnippetId: string | null;
 
   /** Active provider for this tab's current conversation/runtime. */
   providerId: ProviderId;

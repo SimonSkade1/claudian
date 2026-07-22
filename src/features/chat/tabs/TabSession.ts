@@ -5,6 +5,8 @@ import type { TabLifecycleState } from './types';
 export interface TabSessionState {
   conversationId: string | null;
   draftModel: string | null;
+  /** Local patch (env-per-tab): draft env snippet for blank tabs. */
+  draftEnvSnippetId?: string | null;
   id: string;
   lifecycleState: TabLifecycleState;
   providerId: ProviderId;
@@ -27,6 +29,8 @@ export class TabSession {
   set conversationId(value: string | null) { this.state.conversationId = value; }
   get draftModel(): string | null { return this.state.draftModel; }
   set draftModel(value: string | null) { this.state.draftModel = value; }
+  get draftEnvSnippetId(): string | null { return this.state.draftEnvSnippetId ?? null; }
+  set draftEnvSnippetId(value: string | null) { this.state.draftEnvSnippetId = value; }
 
   enqueueBackgroundWork(work: () => Promise<void>): Promise<void> | null {
     if (this.backgroundWorkPauseDepth > 0) return null;

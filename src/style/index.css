@@ -22,6 +22,7 @@
 
 /* Toolbar */
 @import "./toolbar/model-selector.css";
+@import "./toolbar/env-snippet-selector.css";
 @import "./toolbar/mode-selector.css";
 @import "./toolbar/thinking-selector.css";
 @import "./toolbar/permission-toggle.css";

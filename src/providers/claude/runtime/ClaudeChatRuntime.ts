@@ -24,6 +24,7 @@ import type {
 import { Notice } from 'obsidian';
 
 import type { McpServerManager } from '../../../core/mcp/McpServerManager';
+import { getEnvSnippetText, joinEnvironmentTexts } from '../../../core/providers/providerEnvironment';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type {
@@ -153,6 +154,8 @@ export class ClaudianService implements ChatRuntime {
   private vaultPath: string | null = null;
   private currentExternalContextPaths: string[] = [];
   private currentConversationModel: string | null = null;
+  /** Local patch (env-per-tab): env snippet pinned to the current conversation. */
+  private currentConversationEnvSnippetId: string | null = null;
   private currentConversationId: string | null = null;
   private readyStateListeners = new Set<(ready: boolean) => void>();
 
@@ -450,6 +453,7 @@ export class ClaudianService implements ChatRuntime {
 
     if (!conversation) {
       this.currentConversationModel = null;
+      this.currentConversationEnvSnippetId = null;
       this.pendingForkSession = false;
       this.pendingResumeAt = undefined;
       this.setSessionId(null, externalContextPaths);
@@ -457,6 +461,7 @@ export class ClaudianService implements ChatRuntime {
     }
 
     this.setCurrentConversationModel(conversation.selectedModel);
+    this.currentConversationEnvSnippetId = conversation.selectedEnvSnippetId || null;
     const resolvedSessionId = this.applyForkState(conversation);
     this.setSessionId(resolvedSessionId, externalContextPaths);
   }
@@ -799,8 +804,20 @@ export class ClaudianService implements ChatRuntime {
     return settings;
   }
 
+  /**
+   * Local patch (env-per-tab): global provider env text plus the
+   * conversation-pinned env snippet. The snippet is appended last, so its
+   * keys win when parsed (parseEnvironmentVariables keeps the last value).
+   */
+  private getEffectiveEnvironmentText(): string {
+    return joinEnvironmentTexts(
+      this.plugin.getActiveEnvironmentVariables(this.providerId),
+      getEnvSnippetText(this.plugin.settings, this.currentConversationEnvSnippetId),
+    );
+  }
+
   private buildQueryOptionsContext(vaultPath: string, cliPath: string): QueryOptionsContext {
-    const customEnv = parseEnvironmentVariables(this.plugin.getActiveEnvironmentVariables(this.providerId));
+    const customEnv = parseEnvironmentVariables(this.getEffectiveEnvironmentText());
     const enhancedPath = getEnhancedPath(customEnv.PATH, cliPath);
 
     return {
@@ -815,9 +832,7 @@ export class ClaudianService implements ChatRuntime {
   }
 
   private buildHistoryPathContext(vaultPath: string): ProviderHistoryPathContext {
-    const customEnv = parseEnvironmentVariables(
-      this.plugin.getActiveEnvironmentVariables(this.providerId),
-    );
+    const customEnv = parseEnvironmentVariables(this.getEffectiveEnvironmentText());
     return {
       environment: { ...process.env, ...customEnv },
       hostPlatform: process.platform,
@@ -1294,7 +1309,7 @@ export class ClaudianService implements ChatRuntime {
       return;
     }
 
-    const customEnv = parseEnvironmentVariables(this.plugin.getActiveEnvironmentVariables(this.providerId));
+    const customEnv = parseEnvironmentVariables(this.getEffectiveEnvironmentText());
     const enhancedPath = getEnhancedPath(customEnv.PATH, resolvedClaudePath);
     const missingNodeError = getMissingNodeError(resolvedClaudePath, enhancedPath);
     if (missingNodeError) {

@@ -77,6 +77,7 @@ function createMockPersistentQueryConfig(
     claudeCliPath: '/mock/claude',
     enableChrome: false,
     enableAutoMode: false,
+    environmentKey: '',
     ...overrides,
   };
 }
@@ -122,6 +123,16 @@ describe('QueryOptionsBuilder', () => {
     it('returns true when claudeCliPath changes', () => {
       const currentConfig = createMockPersistentQueryConfig();
       const newConfig = { ...currentConfig, claudeCliPath: '/new/claude' };
+      expect(QueryOptionsBuilder.needsRestart(currentConfig, newConfig)).toBe(true);
+    });
+
+    // Local patch (env-per-tab)
+    it('returns true when environmentKey changes', () => {
+      const currentConfig = createMockPersistentQueryConfig();
+      const newConfig = {
+        ...currentConfig,
+        environmentKey: 'CLAUDE_CONFIG_DIR=/home/user/.claude-alt',
+      };
       expect(QueryOptionsBuilder.needsRestart(currentConfig, newConfig)).toBe(true);
     });
 
@@ -204,6 +215,24 @@ describe('QueryOptionsBuilder', () => {
       expect(config.sdkPermissionMode).toBe('bypassPermissions');
       expect(config.settingSources).toBe('project,local');
       expect(config.claudeCliPath).toBe('/mock/claude');
+    });
+
+    // Local patch (env-per-tab)
+    it('fingerprints customEnv into environmentKey independent of key order', () => {
+      const configA = QueryOptionsBuilder.buildPersistentQueryConfig(createMockContext({
+        customEnv: { B: '2', A: '1' },
+      }));
+      const configB = QueryOptionsBuilder.buildPersistentQueryConfig(createMockContext({
+        customEnv: { A: '1', B: '2' },
+      }));
+      const configC = QueryOptionsBuilder.buildPersistentQueryConfig(createMockContext({
+        customEnv: { A: '1', B: 'changed' },
+      }));
+
+      expect(configA.environmentKey).toBe(configB.environmentKey);
+      expect(configA.environmentKey).not.toBe(configC.environmentKey);
+      expect(QueryOptionsBuilder.needsRestart(configA, configB)).toBe(false);
+      expect(QueryOptionsBuilder.needsRestart(configA, configC)).toBe(true);
     });
 
     it('tracks resolved sdkPermissionMode for normal mode', () => {
