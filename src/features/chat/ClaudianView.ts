@@ -524,6 +524,7 @@ export class ClaudianView extends ItemView {
       this.cancelHistoryRendering();
     } else {
       this.historyDropdown.addClass('visible');
+      this.plugin.requestSessionMetadataRescan?.();
       this.renderHistoryDropdown();
     }
   }

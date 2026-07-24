@@ -59,6 +59,8 @@ export interface FeatureHost {
   getCachedConversation(id: string): Conversation | null;
   getConversationSync(id: string): Conversation | null;
   getConversationList(): ConversationMeta[];
+  /** Re-scan session metadata on disk and merge externally created chats. */
+  requestSessionMetadataRescan?(): void;
 
   persistTabManagerState(state: AppTabManagerState): Promise<void>;
   getView(): FeatureViewHost | null;

@@ -1841,6 +1841,8 @@ export class InputController {
   private showResumeDropdown(): void {
     const { plugin, state, conversationController } = this.deps;
 
+    plugin.requestSessionMetadataRescan?.();
+
     // Clean up any existing dropdown
     this.destroyResumeDropdown();
 

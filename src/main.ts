@@ -619,6 +619,23 @@ export default class ClaudianPlugin extends Plugin {
     }
   }
 
+  /**
+   * Re-scans the session registry and merges chats created by external
+   * processes (e.g. the handoff relay) into the in-memory list. Additive
+   * only: open chats, deleted chats and invalid metadata are untouched;
+   * views are only notified when something new was found.
+   */
+  requestSessionMetadataRescan(): void {
+    if (
+      this.isUnloading
+      || this.isLoadingRemainingSessionMetadata
+      || this.remainingSessionMetadataLoad
+    ) {
+      return;
+    }
+    void this.loadRemainingSessionMetadata().catch(() => undefined);
+  }
+
   private syncPendingSessionInvalidations(): boolean {
     const pending = readPendingProviderSessionInvalidations(this.settings);
     const changed = !hasSamePendingProviderSessionInvalidations(
