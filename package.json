@@ -9,12 +9,12 @@
   "scripts": {
     "postinstall": "node scripts/postinstall.mjs",
     "build:css": "node scripts/build-css.mjs",
-    "dev": "npm run build:css && node esbuild.config.mjs",
+    "dev": "pnpm run build:css && node esbuild.config.mjs",
     "build": "node scripts/build.mjs production",
     "check:performance": "node scripts/check-startup-performance.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint \"{src,tests}/**/*.ts\"",
-    "lint:fix": "npm run lint -- --fix",
+    "lint:fix": "pnpm run lint -- --fix",
     "test": "node scripts/run-tests.js",
     "test:unit": "node scripts/run-jest.js",
     "test:architecture": "node --test scripts/check-architecture-boundaries.test.mjs",
@@ -63,5 +63,6 @@
     "@hono/node-server": "2.0.11",
     "hono": "4.12.31",
     "js-yaml": "4.3.0"
-  }
+  },
+  "packageManager": "pnpm@11.17.0"
 }

@@ -18,8 +18,8 @@ src/style/
 
 ## Build Rules
 
-- `npm run build:css` builds root `styles.css`.
-- `npm run dev` and `npm run build` both invoke the CSS build.
+- `pnpm run build:css` builds root `styles.css`.
+- `pnpm run dev` and `pnpm run build` both invoke the CSS build.
 - Every new module must be registered in `index.css`; otherwise the CSS build should fail.
 
 ## Conventions
